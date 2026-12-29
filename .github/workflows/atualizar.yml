@@ -1,0 +1,36 @@
+name: Atualizar TV Tudo em Um
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 6 * * *'
+  push:
+    paths:
+      - '.github/workflows/atualizar.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Juntar listas
+        run: |
+          echo '#EXTM3U' > tv.m3u
+          juntar() {
+            curl -fsSL "$1" -o /tmp/lista.m3u
+            sed '1d' /tmp/lista.m3u | sed -E '/^#EXTINF/s/ group-title="[^"]*"//g; /^#EXTINF/s/^([^,]*),/\1 group-title="'"$2"'",/' >> tv.m3u
+            echo >> tv.m3u
+          }
+          juntar https://iptv-org.github.io/iptv/countries/pt.m3u Portugal
+          juntar https://iptv-org.github.io/iptv/countries/it.m3u Italia
+          juntar https://iptv-org.github.io/iptv/categories/sports.m3u Desporto
+      - name: Guardar lista
+        run: |
+          git config user.name "TV Tudo em Um"
+          git config user.email "actions@users.noreply.github.com"
+          git add tv.m3u
+          git diff --cached --quiet || git commit -m "Atualizar canais"
+          git push
